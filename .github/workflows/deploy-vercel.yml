@@ -1,8 +1,6 @@
-# Optional: trigger Vercel production deploy on push (requires VERCEL_TOKEN + project link in repo secrets).
+# Optional: manually trigger Vercel production deploy (requires VERCEL_TOKEN + project link in repo secrets).
 name: Deploy (Vercel)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -11,7 +9,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Deploy to Vercel
-        if: ${{ secrets.VERCEL_TOKEN != '' }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        if: ${{ env.VERCEL_TOKEN != '' }}
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}

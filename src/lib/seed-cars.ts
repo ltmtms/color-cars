@@ -1,7 +1,7 @@
 import fs from "fs/promises";
+import path from "path";
 import sharp from "sharp";
-import { randomUUID } from "crypto";
-import { carOutlineSvg } from "./car-svg";
+import { carOutlineSvg, VEHICLE_TEMPLATES } from "./car-svg";
 import {
   INDEX_PATH,
   IMAGES_DIR,
@@ -10,70 +10,92 @@ import {
 } from "./paths";
 import type { CarsIndex } from "./types";
 
-const SEED_COLORS = [
-  { body: "#ff9ecd", window: "#b8f0ff", headlight: "#fff5a0" },
-  { body: "#9ee6b4", window: "#d4c4ff", headlight: "#ffe49e" },
-  { body: "#ffb38a", window: "#a8d8ff", headlight: "#fff0a8" },
-  { body: "#c4b5fd", window: "#ffd6e8", headlight: "#fff9c4" },
-  { body: "#7dd3fc", window: "#fecdd3", headlight: "#fef08a" },
-  { body: "#fda4af", window: "#bbf7d0", headlight: "#fde68a" },
-];
+const DEMO_IDS: Record<string, string> = {
+  beetle: "demo-beetle-sunny",
+  racer: "demo-racer-zoom",
+  bus: "demo-bus-bubbles",
+  monster: "demo-monster-stomper",
+  firetruck: "demo-firetruck-blaze",
+  camper: "demo-camper-sky",
+};
 
 let seeding: Promise<void> | null = null;
 
-export async function ensureSeedCars() {
-  if (!seeding) seeding = seedOnce();
+export async function ensureSeedCars(force = false) {
+  if (force) {
+    await seedOnce(true);
+    return;
+  }
+  if (!seeding) seeding = seedOnce(false);
   await seeding;
 }
 
-async function seedOnce() {
+async function seedOnce(force: boolean) {
   await ensureWritableDataBootstrapped();
   await fs.mkdir(IMAGES_DIR, { recursive: true });
-  try {
-    await fs.access(INDEX_PATH);
-    const raw = await fs.readFile(INDEX_PATH, "utf-8");
-    const index = JSON.parse(raw) as CarsIndex;
-    if (index.cars.length > 0) return;
-  } catch {
-    /* no index yet */
+
+  if (!force) {
+    try {
+      await fs.access(INDEX_PATH);
+      const raw = await fs.readFile(INDEX_PATH, "utf-8");
+      const index = JSON.parse(raw) as CarsIndex;
+      if (index.cars.length > 0) return;
+    } catch {
+      /* no index yet */
+    }
+  } else {
+    // Clean old images when force-regenerating
+    try {
+      const existing = await fs.readdir(IMAGES_DIR);
+      await Promise.all(
+        existing
+          .filter((f) => f.endsWith(".png"))
+          .map((f) => fs.unlink(path.join(IMAGES_DIR, f)))
+      );
+    } catch {
+      /* ignore */
+    }
   }
 
   const cars: CarsIndex["cars"] = [];
-  const names = ["Sunny", "Bubbles", "Zoom", "Peach", "Sky", "Berry"];
+  const baseTime = new Date("2026-10-26T12:00:00.000Z").getTime();
 
-  for (let i = 0; i < SEED_COLORS.length; i++) {
-    const c = SEED_COLORS[i];
+  for (let i = 0; i < VEHICLE_TEMPLATES.length; i++) {
+    const tpl = VEHICLE_TEMPLATES[i];
     const svg = carOutlineSvg({
+      template: tpl.id,
       strokeOnly: false,
-      fillColor: c.body,
       strokeWidth: 8,
-    }).replace(
-      `fill="${c.body}"`,
-      `fill="${c.body}"`
-    );
-    const colored = svg
-      .replace(
-        'fill="#a8d8ff"',
-        `fill="${c.window}"`
-      )
-      .replace(
-        'fill="#fff5a0"',
-        `fill="${c.headlight}"`
-      );
+      withWhitePaperBg: false,
+    });
 
-    const id = randomUUID();
+    const id = DEMO_IDS[tpl.id] ?? `demo-${tpl.id}`;
     const filename = `${id}.png`;
-    const png = await sharp(Buffer.from(colored))
-      .resize(800, 440, { fit: "contain", background: "#ffffff" })
+
+    // Render with full transparent background and clean trim + subtle padding
+    const png = await sharp(Buffer.from(svg), { density: 180 })
+      .trim()
+      .resize(620, 360, {
+        fit: "inside",
+        withoutEnlargement: true,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .extend({
+        top: 8,
+        bottom: 8,
+        left: 8,
+        right: 8,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
       .png()
       .toBuffer();
 
-    await fs.writeFile(`${IMAGES_DIR}/${filename}`, png);
+    await fs.writeFile(path.join(IMAGES_DIR, filename), png);
     cars.push({
       id,
       filename,
-      createdAt: new Date(Date.now() - (SEED_COLORS.length - i) * 60000).toISOString(),
-      displayName: names[i],
+      createdAt: new Date(baseTime + i * 60000).toISOString(),
+      displayName: tpl.defaultDriverName,
       demo: true,
     });
   }

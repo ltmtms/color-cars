@@ -1,45 +1,45 @@
 {
   "cars": [
     {
-      "id": "25a49cff-8922-4ac8-a5fe-ee5e3cc3d0d1",
-      "imageUrl": "/gallery/demo/25a49cff-8922-4ac8-a5fe-ee5e3cc3d0d1.png",
+      "id": "demo-beetle-sunny",
+      "imageUrl": "/gallery/demo/demo-beetle-sunny.png",
       "displayName": "Sunny",
-      "createdAt": "2026-10-26T11:32:27.818Z",
+      "createdAt": "2026-10-26T12:00:00.000Z",
       "demo": true
     },
     {
-      "id": "411b92b3-07aa-476d-b850-8951f088141e",
-      "imageUrl": "/gallery/demo/411b92b3-07aa-476d-b850-8951f088141e.png",
-      "displayName": "Bubbles",
-      "createdAt": "2026-10-26T11:33:27.826Z",
-      "demo": true
-    },
-    {
-      "id": "fe9401b5-a6af-4cbf-8182-fdbc87c8187c",
-      "imageUrl": "/gallery/demo/fe9401b5-a6af-4cbf-8182-fdbc87c8187c.png",
+      "id": "demo-racer-zoom",
+      "imageUrl": "/gallery/demo/demo-racer-zoom.png",
       "displayName": "Zoom",
-      "createdAt": "2026-10-26T11:34:27.834Z",
+      "createdAt": "2026-10-26T12:01:00.000Z",
       "demo": true
     },
     {
-      "id": "1309a1e1-8fc6-46c8-af0a-6878ec4a7f09",
-      "imageUrl": "/gallery/demo/1309a1e1-8fc6-46c8-af0a-6878ec4a7f09.png",
-      "displayName": "Peach",
-      "createdAt": "2026-10-26T11:35:27.840Z",
+      "id": "demo-bus-bubbles",
+      "imageUrl": "/gallery/demo/demo-bus-bubbles.png",
+      "displayName": "Bubbles",
+      "createdAt": "2026-10-26T12:02:00.000Z",
       "demo": true
     },
     {
-      "id": "102e8a27-d9c4-4de4-a5b0-f632969f3969",
-      "imageUrl": "/gallery/demo/102e8a27-d9c4-4de4-a5b0-f632969f3969.png",
+      "id": "demo-monster-stomper",
+      "imageUrl": "/gallery/demo/demo-monster-stomper.png",
+      "displayName": "Stomper",
+      "createdAt": "2026-10-26T12:03:00.000Z",
+      "demo": true
+    },
+    {
+      "id": "demo-firetruck-blaze",
+      "imageUrl": "/gallery/demo/demo-firetruck-blaze.png",
+      "displayName": "Blaze",
+      "createdAt": "2026-10-26T12:04:00.000Z",
+      "demo": true
+    },
+    {
+      "id": "demo-camper-sky",
+      "imageUrl": "/gallery/demo/demo-camper-sky.png",
       "displayName": "Sky",
-      "createdAt": "2026-10-26T11:36:27.847Z",
-      "demo": true
-    },
-    {
-      "id": "ea6d0d2f-4288-4f92-a2b6-0b204887215d",
-      "imageUrl": "/gallery/demo/ea6d0d2f-4288-4f92-a2b6-0b204887215d.png",
-      "displayName": "Berry",
-      "createdAt": "2026-10-26T11:37:27.852Z",
+      "createdAt": "2026-10-26T12:05:00.000Z",
       "demo": true
     }
   ]
