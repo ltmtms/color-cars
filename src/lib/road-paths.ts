@@ -1,93 +1,96 @@
-/** Normalised cartoon road centre-lines (viewBox 0 0 1000 560). */
+/** Scenic multi-lane rolling road math (viewBox 0 0 1200 640). */
 
-export type Point = { x: number; y: number };
+export const ROAD_VIEWBOX = { w: 1200, h: 640 };
 
-export type RoadPath = {
-  id: string;
-  points: Point[];
+export type SkyTheme = "day" | "sunset" | "night";
+
+export type RoadLane = {
+  id: "hillside" | "boulevard" | "expressway";
+  label: string;
+  /** +1 = left-to-right, -1 = right-to-left */
+  direction: 1 | -1;
+  /** Visual perspective scale for cars on this lane */
+  scale: number;
+  /** Base speed in SVG units per second */
+  baseSpeed: number;
+  /** Z-index layer order */
+  zIndex: number;
+  /** Road asphalt half-width */
+  roadWidth: number;
+  /** Exact Y position of the wheel contact line at SVG coordinate x */
+  yAt: (x: number) => number;
 };
 
-export const ROAD_VIEWBOX = { w: 1000, h: 560 };
-
-export const ROAD_PATHS: RoadPath[] = [
+export const ROAD_LANES: RoadLane[] = [
   {
-    id: "park-loop",
-    points: [
-      { x: 140, y: 400 },
-      { x: 320, y: 430 },
-      { x: 500, y: 410 },
-      { x: 680, y: 430 },
-      { x: 860, y: 380 },
-      { x: 880, y: 260 },
-      { x: 760, y: 150 },
-      { x: 500, y: 120 },
-      { x: 240, y: 150 },
-      { x: 120, y: 260 },
-      { x: 140, y: 400 },
-    ],
+    id: "hillside",
+    label: "Hillside Scenic Road",
+    direction: 1,
+    scale: 0.62,
+    baseSpeed: 76,
+    zIndex: 10,
+    roadWidth: 36,
+    yAt: (x: number) =>
+      374 +
+      Math.sin((x / 1200) * Math.PI * 2 + 0.4) * 16 +
+      Math.cos((x / 1200) * Math.PI * 4) * 5,
   },
   {
-    id: "main-avenue",
-    points: [
-      { x: 80, y: 300 },
-      { x: 280, y: 300 },
-      { x: 500, y: 280 },
-      { x: 720, y: 300 },
-      { x: 920, y: 300 },
-    ],
+    id: "boulevard",
+    label: "Town Boulevard",
+    direction: -1,
+    scale: 0.84,
+    baseSpeed: 108,
+    zIndex: 20,
+    roadWidth: 48,
+    yAt: (x: number) =>
+      476 +
+      Math.sin((x / 1200) * Math.PI * 2 + 2.1) * 11,
   },
   {
-    id: "hill-cut",
-    points: [
-      { x: 500, y: 120 },
-      { x: 500, y: 280 },
-      { x: 500, y: 410 },
-      { x: 500, y: 500 },
-    ],
+    id: "expressway",
+    label: "Parade Expressway",
+    direction: 1,
+    scale: 1.06,
+    baseSpeed: 132,
+    zIndex: 30,
+    roadWidth: 62,
+    yAt: (x: number) =>
+      574 +
+      Math.sin((x / 1200) * Math.PI * 2 - 0.6) * 7,
   },
 ];
 
-export function pathLength(points: Point[]): number {
-  let len = 0;
-  for (let i = 1; i < points.length; i++) {
-    const dx = points[i].x - points[i - 1].x;
-    const dy = points[i].y - points[i - 1].y;
-    len += Math.hypot(dx, dy);
-  }
-  return len;
+/** Sample exact (x, y) and road slope in degrees at coordinate x along a lane. */
+export function sampleLane(
+  lane: RoadLane,
+  x: number
+): { x: number; y: number; slopeDeg: number } {
+  const y = lane.yAt(x);
+  const dx = 4;
+  const dy = lane.yAt(x + dx) - lane.yAt(x - dx);
+  const slopeRad = Math.atan2(dy, dx * 2);
+  const slopeDeg = (slopeRad * 180) / Math.PI;
+  return { x, y, slopeDeg };
 }
 
-/** Position and heading (degrees) at t in [0,1] along closed/open polyline. */
-export function samplePath(
-  points: Point[],
-  t: number,
-  closed = true
-): { x: number; y: number; angle: number } {
-  const segs: { a: Point; b: Point; len: number }[] = [];
-  const last = closed ? points.length : points.length - 1;
-  let total = 0;
-  for (let i = 0; i < last; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    segs.push({ a, b, len });
-    total += len;
+/** Build a smooth SVG path string for a lane's centre line. */
+export function laneSvgPath(lane: RoadLane, yOffset = 0, step = 20): string {
+  const parts: string[] = [];
+  for (let x = -40; x <= ROAD_VIEWBOX.w + 40; x += step) {
+    const y = lane.yAt(x) + yOffset;
+    parts.push(`${x === -40 ? "M" : "L"} ${x} ${y.toFixed(1)}`);
   }
-  let dist = ((t % 1) + 1) % 1 * total;
-  for (const s of segs) {
-    if (dist <= s.len) {
-      const u = s.len === 0 ? 0 : dist / s.len;
-      const x = s.a.x + (s.b.x - s.a.x) * u;
-      const y = s.a.y + (s.b.y - s.a.y) * u;
-      const angle = (Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x) * 180) / Math.PI;
-      return { x, y, angle };
-    }
-    dist -= s.len;
-  }
-  const s = segs[segs.length - 1];
-  return {
-    x: s.b.x,
-    y: s.b.y,
-    angle: (Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x) * 180) / Math.PI,
-  };
+  return parts.join(" ");
+}
+
+/** Map SVG viewBox coordinates into screen pixels matching preserveAspectRatio="xMidYMid slice". */
+export function computeSliceTransform(containerW: number, containerH: number) {
+  const scale = Math.max(
+    containerW / ROAD_VIEWBOX.w,
+    containerH / ROAD_VIEWBOX.h
+  );
+  const offsetX = (containerW - ROAD_VIEWBOX.w * scale) / 2;
+  const offsetY = (containerH - ROAD_VIEWBOX.h * scale) / 2;
+  return { scale, offsetX, offsetY };
 }

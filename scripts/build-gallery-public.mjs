@@ -18,6 +18,14 @@ async function main() {
   }
 
   await fs.mkdir(outDir, { recursive: true });
+  // Remove stale demo PNGs before copying fresh ones
+  const oldFiles = await fs.readdir(outDir);
+  await Promise.all(
+    oldFiles
+      .filter((f) => f.endsWith(".png"))
+      .map((f) => fs.unlink(path.join(outDir, f)))
+  );
+
   const manifestCars = [];
 
   for (const car of index.cars) {
@@ -34,7 +42,7 @@ async function main() {
       imageUrl: `/gallery/demo/${destName}`,
       displayName: car.displayName,
       createdAt: car.createdAt,
-      demo: car.demo ?? false,
+      demo: car.demo ?? true,
     });
   }
 
@@ -44,7 +52,9 @@ async function main() {
     JSON.stringify(manifest, null, 2),
     "utf-8"
   );
-  console.log(`Gallery manifest: ${manifestCars.length} demo cars in public/gallery/`);
+  console.log(
+    `Gallery manifest: ${manifestCars.length} transparent demo cars in public/gallery/`
+  );
 }
 
 main();
