@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  addGalleryCar,
   clearLocalGalleryCars,
   listGalleryCars,
   removeGalleryCar,
@@ -18,6 +19,8 @@ import {
   type RoadLane,
   type SkyTheme,
 } from "@/lib/road-paths";
+import { VEHICLE_TEMPLATES } from "@/lib/car-svg";
+import { renderDemoCarCutoutBlob } from "@/lib/canvas-extract";
 
 type CarOnRoad = {
   id: string;
@@ -25,13 +28,10 @@ type CarOnRoad = {
   displayName?: string;
   demo?: boolean;
   laneIndex: number;
-  /** X position in SVG coordinate space (-180 .. 1380) */
   x: number;
   speedMul: number;
   bobPhase: number;
-  /** Remaining hop excitement timer (seconds) */
   hopTimer: number;
-  /** Optional speech bubble text & remaining time */
   bubbleText?: string;
   bubbleTimer: number;
 };
@@ -98,7 +98,13 @@ function playCartoonHonk(pitchOffset = 0) {
   }
 }
 
-export function ShowcaseScene() {
+export function ShowcaseScene({
+  onGoToScan,
+  onGoToDemoBuilder,
+}: {
+  onGoToScan?: () => void;
+  onGoToDemoBuilder?: () => void;
+} = {}) {
   const stageWrapperRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const carsRef = useRef<CarOnRoad[]>([]);
@@ -116,6 +122,7 @@ export function ShowcaseScene() {
   const [garageOpen, setGarageOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [welcomeBanner, setWelcomeBanner] = useState<string | null>(null);
+  const [spawningDemo, setSpawningDemo] = useState(false);
 
   const speedRef = useRef(1);
   useEffect(() => {
@@ -157,7 +164,6 @@ export function ShowcaseScene() {
           !firstLoadRef.current &&
           (!knownIdsRef.current.has(c.id) || c.id === highlightId);
 
-        // Place newly scanned cars right onto the big foreground Parade Expressway!
         const laneIndex = isBrandNew
           ? 2
           : !c.demo
@@ -235,7 +241,25 @@ export function ShowcaseScene() {
     if (soundRef.current) playCartoonHonk(idx);
   }, []);
 
-  // Fullscreen listener
+  const spawnSurpriseDemoCar = useCallback(async () => {
+    setSpawningDemo(true);
+    try {
+      const tpl =
+        VEHICLE_TEMPLATES[Math.floor(Math.random() * VEHICLE_TEMPLATES.length)];
+      const bodyChoices = ["#ff4d73", "#fb7124", "#ffb703", "#10b981", "#00a8e8", "#a855f7"];
+      const accentChoices = ["#fde047", "#7dd3fc", "#ff9ebb", "#34d399", "#fb923c"];
+      const body = bodyChoices[Math.floor(Math.random() * bodyChoices.length)];
+      const accent = accentChoices[Math.floor(Math.random() * accentChoices.length)];
+      const blob = await renderDemoCarCutoutBlob({
+        templateId: tpl.id,
+        palette: { ...tpl.demoPalette, body, accent, tire: "#372f63" },
+      });
+      await addGalleryCar(blob, `${tpl.defaultDriverName} Demo`);
+    } finally {
+      setSpawningDemo(false);
+    }
+  }, []);
+
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onFs);
@@ -256,7 +280,6 @@ export function ShowcaseScene() {
     }
   };
 
-  // Main 60fps road animation loop
   useEffect(() => {
     const tick = (ts: number) => {
       const rawDt = lastTsRef.current ? (ts - lastTsRef.current) / 1000 : 0;
@@ -338,13 +361,54 @@ export function ShowcaseScene() {
   const scannedCount = galleryList.filter((c) => !c.demo).length;
 
   return (
-    <div ref={stageWrapperRef} className={isFullscreen ? "bg-slate-950 h-screen w-screen flex flex-col" : "space-y-4"}>
+    <div
+      ref={stageWrapperRef}
+      className={
+        isFullscreen
+          ? "bg-[#1b1640] h-screen w-screen flex flex-col"
+          : "space-y-4"
+      }
+    >
+      {/* Step 4 Quick Guide Strip (hidden in fullscreen) */}
+      {!isFullscreen && (
+        <div className="studio-card-mint rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-block rounded-full bg-[#10b981] text-[#fffdf5] text-xs font-extrabold uppercase tracking-wider px-3 py-0.5 mb-1">
+              Step 4 · Road Parade
+            </span>
+            <h2 className="text-lg sm:text-xl font-bold text-[#271b4a]">
+              Tap Any Car to Honk &amp; Jump · Add More Demo or Scanned Cars Anytime!
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              id="spawn-demo-car-btn"
+              type="button"
+              disabled={spawningDemo}
+              onClick={spawnSurpriseDemoCar}
+              className="rounded-2xl bg-[#ffb703] hover:bg-[#f5a800] text-[#271b4a] font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-[0_3px_0_#c98200] active:translate-y-0.5 disabled:opacity-50 transition cursor-pointer"
+            >
+              {spawningDemo ? "Adding…" : "+ Add Surprise Demo Car"}
+            </button>
+            {onGoToDemoBuilder && (
+              <button
+                type="button"
+                onClick={onGoToDemoBuilder}
+                className="rounded-2xl bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-[0_3px_0_#b81d46] active:translate-y-0.5 transition cursor-pointer"
+              >
+                Paint Custom Demo Car
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Control Toolbar */}
       <div
         className={`flex flex-wrap items-center justify-between gap-2.5 ${
           isFullscreen
-            ? "absolute top-4 left-4 right-4 z-50 rounded-2xl bg-slate-900/65 backdrop-blur-md px-4 py-2.5 text-white"
-            : "rounded-2xl bg-white/90 backdrop-blur-sm px-4 py-3 shadow-md ring-1 ring-slate-200/80"
+            ? "absolute top-4 left-4 right-4 z-50 rounded-2xl bg-[#261e52]/75 backdrop-blur-md px-4 py-2.5 text-[#fff8e7]"
+            : "studio-card rounded-2xl px-4 py-3"
         }`}
       >
         {/* Sky theme switcher */}
@@ -363,10 +427,10 @@ export function ShowcaseScene() {
               onClick={() => setTheme(t.id)}
               className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                 theme === t.id
-                  ? "bg-amber-400 text-amber-950 shadow-sm"
+                  ? "bg-[#ffb703] text-[#271b4a] shadow-sm"
                   : isFullscreen
-                    ? "bg-white/15 text-white hover:bg-white/25"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-[#fff8e7]/15 text-[#fff8e7] hover:bg-[#fff8e7]/25"
+                    : "bg-[#fff3d6] text-[#8c4308] hover:bg-[#ffe5a8]"
               }`}
             >
               {t.label}
@@ -390,10 +454,10 @@ export function ShowcaseScene() {
               onClick={() => setSpeedMode(s.id)}
               className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                 speedMode === s.id
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#fb7124] text-[#fffdf5]"
                   : isFullscreen
-                    ? "bg-white/15 text-white hover:bg-white/25"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-[#fff8e7]/15 text-[#fff8e7] hover:bg-[#fff8e7]/25"
+                    : "bg-[#ffeedd] text-[#9a4604] hover:bg-[#ffdcba]"
               }`}
             >
               {s.label}
@@ -410,10 +474,10 @@ export function ShowcaseScene() {
             }}
             className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
               soundOn
-                ? "bg-emerald-500 text-white"
+                ? "bg-[#10b981] text-[#fffdf5]"
                 : isFullscreen
-                  ? "bg-white/15 text-white hover:bg-white/25"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  ? "bg-[#fff8e7]/15 text-[#fff8e7] hover:bg-[#fff8e7]/25"
+                  : "bg-[#e7fcf2] text-[#066e4c] hover:bg-[#cbf7e2]"
             }`}
           >
             {soundOn ? "Honk Sound: On" : "Honk Sound: Off"}
@@ -425,10 +489,10 @@ export function ShowcaseScene() {
             onClick={() => setGarageOpen((v) => !v)}
             className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
               garageOpen
-                ? "bg-rose-500 text-white"
+                ? "bg-[#ff4d73] text-[#fffdf5]"
                 : isFullscreen
-                  ? "bg-white/15 text-white hover:bg-white/25"
-                  : "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                  ? "bg-[#fff8e7]/15 text-[#fff8e7] hover:bg-[#fff8e7]/25"
+                  : "bg-[#ffe8ee] text-[#b4234a] hover:bg-[#ffd4df]"
             }`}
           >
             Garage ({galleryList.length})
@@ -440,8 +504,8 @@ export function ShowcaseScene() {
             onClick={toggleFullscreen}
             className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
               isFullscreen
-                ? "bg-white text-slate-900"
-                : "bg-sky-100 text-sky-900 hover:bg-sky-200"
+                ? "bg-[#ffd166] text-[#271b4a]"
+                : "bg-[#e3f6ff] text-[#056092] hover:bg-[#c8ecff]"
             }`}
           >
             {isFullscreen ? "Exit Fullscreen" : "Projector Mode"}
@@ -455,24 +519,24 @@ export function ShowcaseScene() {
         className={`relative w-full overflow-hidden select-none ${
           isFullscreen
             ? "flex-1"
-            : "h-[min(74vh,600px)] min-h-[380px] rounded-3xl shadow-2xl border-4 border-white/90 bg-sky-200"
+            : "h-[min(74vh,600px)] min-h-[380px] rounded-3xl shadow-2xl border-4 border-[#ffd166] bg-[#9ce0ff]"
         }`}
         aria-label="Animated coloured car road showcase"
       >
         <CartoonRoadMap theme={theme} />
 
-        {/* Subtle interactive tip */}
+        {/* Interactive tip */}
         <div className="absolute top-3 left-3 z-40 pointer-events-none">
-          <span className="inline-block rounded-full bg-slate-900/55 backdrop-blur-sm text-white text-xs font-bold px-3.5 py-1.5">
+          <span className="inline-block rounded-full bg-[#271b4a]/75 backdrop-blur-sm text-[#fff8e7] text-xs font-extrabold px-3.5 py-1.5 border border-[#ffd166]/50">
             Tap any car to honk! · {galleryList.length} on the road
-            {scannedCount > 0 ? ` (${scannedCount} scanned)` : ""}
+            {scannedCount > 0 ? ` (${scannedCount} custom)` : ""}
           </span>
         </div>
 
         {/* New Car Grand Arrival Banner */}
         {welcomeBanner && (
           <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-bounce">
-            <div className="rounded-full bg-amber-300 text-amber-950 font-extrabold text-sm sm:text-base px-6 py-2.5 shadow-xl ring-4 ring-white/90 whitespace-nowrap">
+            <div className="rounded-full bg-[#ffd166] text-[#271b4a] font-extrabold text-sm sm:text-base px-6 py-2.5 shadow-xl ring-4 ring-[#fffdf5] whitespace-nowrap">
               Welcome to the parade, {welcomeBanner}!
             </div>
           </div>
@@ -482,7 +546,6 @@ export function ShowcaseScene() {
         {renderCars.map((car) => {
           const isNight = theme === "night";
           const isSunset = theme === "sunset";
-          // Flip car cleanly for right-to-left lane; wheels always stay on the asphalt!
           const flipScale = car.direction === -1 ? -1 : 1;
           const tiltDeg = car.slopeDeg;
 
@@ -500,21 +563,18 @@ export function ShowcaseScene() {
                 transform: `translate(-50%, -94%) translateY(${(car.bobY + car.hopY).toFixed(1)}px)`,
               }}
             >
-              {/* Speech bubble on honk or arrival */}
               {car.bubbleText && (
-                <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white text-slate-900 text-xs font-extrabold px-3 py-1 shadow-lg ring-2 ring-amber-400">
+                <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#fffdf5] text-[#271b4a] text-xs font-extrabold px-3 py-1 shadow-lg ring-2 ring-[#ffb703]">
                   {car.bubbleText}
                 </span>
               )}
 
-              {/* Driver name badge */}
               {car.displayName && (
-                <span className="block mx-auto mb-0.5 w-fit max-w-[140px] truncate rounded-full bg-white/90 text-slate-800 text-[11px] font-extrabold px-2.5 py-0.5 shadow-sm ring-1 ring-slate-900/10">
+                <span className="block mx-auto mb-0.5 w-fit max-w-[140px] truncate rounded-full bg-[#fff8e7]/95 text-[#271b4a] text-[11px] font-extrabold px-2.5 py-0.5 shadow-sm ring-1 ring-[#ffb703]/60">
                   {car.displayName}
                 </span>
               )}
 
-              {/* Car body container tilted along road slope */}
               <div
                 className="relative"
                 style={{
@@ -523,16 +583,14 @@ export function ShowcaseScene() {
                   transformOrigin: "50% 90%",
                 }}
               >
-                {/* Grounded contact shadow on the asphalt */}
                 <div
                   aria-hidden
-                  className="absolute bottom-0.5 left-[10%] right-[10%] h-2.5 rounded-full bg-slate-950/35 blur-[2px]"
+                  className="absolute bottom-0.5 left-[10%] right-[10%] h-2.5 rounded-full bg-[#271b4a]/35 blur-[2px]"
                   style={{
                     transform: `scale(${car.hopY < -4 ? 0.78 : 1})`,
                   }}
                 />
 
-                {/* Headlight beam cone for night/sunset driving */}
                 {(isNight || isSunset) && (
                   <div
                     aria-hidden
@@ -553,11 +611,10 @@ export function ShowcaseScene() {
                   />
                 )}
 
-                {/* Tiny exhaust puff behind rear */}
                 {speedMode !== "pause" && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute bottom-[18%] w-3 h-3 rounded-full bg-white/70 blur-[1px] showcase-puff"
+                    className="pointer-events-none absolute bottom-[18%] w-3 h-3 rounded-full bg-[#fff8e7]/75 blur-[1px] showcase-puff"
                     style={{
                       left: car.direction === 1 ? "-8%" : undefined,
                       right: car.direction === -1 ? "-8%" : undefined,
@@ -569,7 +626,7 @@ export function ShowcaseScene() {
                   src={car.imageUrl}
                   alt={car.displayName ?? "Coloured car"}
                   draggable={false}
-                  className="relative w-full h-auto block drop-shadow-[0_4px_6px_rgba(15,23,42,0.28)] group-hover:brightness-105 transition-[filter]"
+                  className="relative w-full h-auto block drop-shadow-[0_4px_6px_rgba(39,27,74,0.28)] group-hover:brightness-105 transition-[filter]"
                   style={{
                     transform: `scaleX(${flipScale})`,
                   }}
@@ -579,29 +636,38 @@ export function ShowcaseScene() {
           );
         })}
 
-        {/* Empty state when user hid demos and hasn't scanned yet */}
+        {/* Empty state */}
         {renderCars.length === 0 && (
           <div className="absolute inset-0 z-40 flex items-center justify-center p-4">
-            <div className="rounded-3xl bg-white/92 backdrop-blur-md px-6 py-5 text-center shadow-xl max-w-sm space-y-3">
-              <p className="text-lg font-extrabold text-slate-800">
+            <div className="studio-card rounded-3xl px-6 py-5 text-center shadow-xl max-w-sm space-y-3">
+              <p className="text-lg font-extrabold text-[#271b4a]">
                 The road is wide open!
               </p>
-              <p className="text-sm text-slate-600">
-                Scan your first coloured paper car or turn Demo Cars back on in
-                the Garage.
+              <p className="text-sm text-[#5a4b82]">
+                Scan your first coloured car or turn Demo Cars back on!
               </p>
               <div className="flex gap-2 justify-center">
-                <Link
-                  href="/scan"
-                  className="rounded-xl bg-rose-500 text-white font-extrabold text-sm px-5 py-2.5"
-                >
-                  Scan a Car
-                </Link>
+                {onGoToScan ? (
+                  <button
+                    type="button"
+                    onClick={onGoToScan}
+                    className="rounded-xl bg-[#ff4d73] text-[#fffdf5] font-extrabold text-sm px-5 py-2.5 cursor-pointer"
+                  >
+                    Scan a Car
+                  </button>
+                ) : (
+                  <Link
+                    href="/scan"
+                    className="rounded-xl bg-[#ff4d73] text-[#fffdf5] font-extrabold text-sm px-5 py-2.5"
+                  >
+                    Scan a Car
+                  </Link>
+                )}
                 {!showDemos && (
                   <button
                     type="button"
                     onClick={() => setShowDemos(true)}
-                    className="rounded-xl bg-slate-100 text-slate-800 font-bold text-sm px-4 py-2.5 cursor-pointer"
+                    className="rounded-xl bg-[#ffd166] text-[#271b4a] font-extrabold text-sm px-4 py-2.5 cursor-pointer"
                   >
                     Show Demo Cars
                   </button>
@@ -614,14 +680,14 @@ export function ShowcaseScene() {
 
       {/* Collapsible Garage / Car Manager Panel */}
       {garageOpen && !isFullscreen && (
-        <div className="rounded-3xl bg-white/95 backdrop-blur-sm p-5 shadow-xl ring-1 ring-slate-200/80 space-y-4">
+        <div className="studio-card rounded-3xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">
+              <h3 className="text-lg font-extrabold text-[#271b4a]">
                 Parade Garage
-              </h2>
-              <p className="text-xs text-slate-500">
-                Click any car to make it honk on the road, or manage your scanned cars.
+              </h3>
+              <p className="text-xs text-[#5a4b82]">
+                Click any car to make it honk on the road, or manage your custom &amp; demo cars.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -631,8 +697,8 @@ export function ShowcaseScene() {
                 onClick={() => setShowDemos((v) => !v)}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   showDemos
-                    ? "bg-amber-100 text-amber-900"
-                    : "bg-slate-100 text-slate-600"
+                    ? "bg-[#ffd166] text-[#271b4a]"
+                    : "bg-[#ffeedd] text-[#9a4604]"
                 }`}
               >
                 {showDemos ? "✓ Demo Cars Shown" : "Demo Cars Hidden"}
@@ -642,17 +708,27 @@ export function ShowcaseScene() {
                   id="clear-scans-btn"
                   type="button"
                   onClick={() => clearLocalGalleryCars()}
-                  className="rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 px-3.5 py-1.5 text-xs font-extrabold cursor-pointer"
+                  className="rounded-full bg-[#ffe8ee] hover:bg-[#ffd4df] text-[#b4234a] px-3.5 py-1.5 text-xs font-extrabold cursor-pointer"
                 >
-                  Clear My Scans ({scannedCount})
+                  Clear My Cars ({scannedCount})
                 </button>
               )}
-              <Link
-                href="/scan"
-                className="rounded-full bg-rose-500 hover:bg-rose-600 text-white px-4 py-1.5 text-xs font-extrabold"
-              >
-                + Scan New Car
-              </Link>
+              {onGoToScan ? (
+                <button
+                  type="button"
+                  onClick={onGoToScan}
+                  className="rounded-full bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] px-4 py-1.5 text-xs font-extrabold cursor-pointer"
+                >
+                  + Scan New Car
+                </button>
+              ) : (
+                <Link
+                  href="/scan"
+                  className="rounded-full bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] px-4 py-1.5 text-xs font-extrabold"
+                >
+                  + Scan New Car
+                </Link>
+              )}
             </div>
           </div>
 
@@ -660,7 +736,7 @@ export function ShowcaseScene() {
             {galleryList.map((car) => (
               <div
                 key={car.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col items-center justify-between gap-2"
+                className="rounded-2xl border-2 border-[#ffd8a8] bg-[#fffdf7] p-3 flex flex-col items-center justify-between gap-2"
               >
                 <button
                   type="button"
@@ -672,25 +748,25 @@ export function ShowcaseScene() {
                     alt={car.displayName ?? "Coloured car"}
                     className="h-16 w-full object-contain group-hover:scale-105 transition"
                   />
-                  <span className="mt-1.5 block text-xs font-extrabold text-slate-800 truncate">
+                  <span className="mt-1.5 block text-xs font-extrabold text-[#271b4a] truncate">
                     {car.displayName ?? "Unnamed Car"}
                   </span>
                 </button>
                 <div className="flex items-center justify-between w-full text-[10px]">
                   <span
-                    className={`rounded-full px-2 py-0.5 font-bold ${
+                    className={`rounded-full px-2 py-0.5 font-extrabold ${
                       car.demo
-                        ? "bg-sky-100 text-sky-800"
-                        : "bg-emerald-100 text-emerald-800"
+                        ? "bg-[#dff4ff] text-[#056092]"
+                        : "bg-[#dcfce7] text-[#066e4c]"
                     }`}
                   >
-                    {car.demo ? "Demo" : "Scanned"}
+                    {car.demo ? "Demo" : "Custom"}
                   </span>
                   {!car.demo && (
                     <button
                       type="button"
                       onClick={() => removeGalleryCar(car.id)}
-                      className="text-rose-600 hover:underline font-bold cursor-pointer"
+                      className="text-[#d92652] hover:underline font-extrabold cursor-pointer"
                     >
                       Remove
                     </button>

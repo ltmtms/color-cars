@@ -3,10 +3,19 @@
 @theme {
   --font-display: var(--font-fredoka), "Fredoka", ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-nunito), "Nunito", ui-rounded, system-ui, sans-serif;
-  --color-cream: #fffdf5;
-  --color-sky-soft: #d9f2ff;
-  --color-grass: #c8f0c4;
-  --color-peach: #ffe3d3;
+
+  /* Sunlit Storybook Studio Palette — zero stark black & white */
+  --color-butter: #fff8e7;
+  --color-peach-mist: #ffe7d4;
+  --color-sky-wash: #d9f3ff;
+  --color-mint-wash: #dbf9ea;
+  --color-berry-ink: #271b4a;
+  --color-berry-muted: #5a4b82;
+  --color-marigold: #ffb703;
+  --color-tangerine: #fb7124;
+  --color-watermelon: #ff4d73;
+  --color-lagoon: #00a8e8;
+  --color-meadow: #10b981;
 }
 
 html {
@@ -14,21 +23,59 @@ html {
 }
 
 body {
-  background: linear-gradient(
-    165deg,
-    var(--color-cream) 0%,
-    var(--color-sky-soft) 48%,
-    var(--color-peach) 100%
-  );
-  color: #1e293b;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255, 214, 112, 0.42) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(255, 138, 168, 0.32) 0%, transparent 40%),
+    radial-gradient(circle at 82% 86%, rgba(116, 224, 255, 0.36) 0%, transparent 44%),
+    linear-gradient(165deg, #fff9ec 0%, #ffeede 48%, #dff4ff 100%);
+  background-attachment: fixed;
+  color: var(--color-berry-ink);
   font-family: var(--font-sans);
 }
 
 h1,
 h2,
 h3,
+h4,
 .font-display {
   font-family: var(--font-display);
+}
+
+/* Warm tinted studio cards (never stark flat white or monochrome gray) */
+.studio-card {
+  background: linear-gradient(180deg, #fffdf6 0%, #fff6e9 100%);
+  border: 2px solid #ffd8a8;
+  box-shadow: 0 12px 30px -12px rgba(235, 114, 52, 0.22);
+}
+
+.studio-card-coral {
+  background: linear-gradient(180deg, #fff7f9 0%, #ffeef3 100%);
+  border: 2px solid #ffc2d4;
+  box-shadow: 0 12px 30px -12px rgba(235, 64, 108, 0.2);
+}
+
+.studio-card-sky {
+  background: linear-gradient(180deg, #f3fbff 0%, #e4f6ff 100%);
+  border: 2px solid #9ee0ff;
+  box-shadow: 0 12px 30px -12px rgba(14, 165, 233, 0.2);
+}
+
+.studio-card-mint {
+  background: linear-gradient(180deg, #f2fff8 0%, #e1faee 100%);
+  border: 2px solid #8ce9c3;
+  box-shadow: 0 12px 30px -12px rgba(16, 185, 129, 0.2);
+}
+
+/* Soft pastel sky checkerboard for transparent cutout preview */
+.cutout-checkerboard {
+  background-color: #eef9ff;
+  background-image:
+    linear-gradient(45deg, #cbeeff 25%, transparent 25%),
+    linear-gradient(-45deg, #cbeeff 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cbeeff 75%),
+    linear-gradient(-45deg, transparent 75%, #cbeeff 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
 @keyframes bounce-gentle {
@@ -76,10 +123,10 @@ h3,
 
 @keyframes hero-cruise {
   0% {
-    transform: translateX(-18%);
+    transform: translateX(-22%);
   }
   100% {
-    transform: translateX(112%);
+    transform: translateX(116%);
   }
 }
 
@@ -111,6 +158,7 @@ h3,
 @media print {
   body {
     background: #ffffff !important;
+    color: #1e2952 !important;
   }
   .no-print {
     display: none !important;

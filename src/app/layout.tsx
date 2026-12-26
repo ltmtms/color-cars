@@ -16,9 +16,9 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Colour-a-Car — Print, Scan & Road Parade Showcase",
+  title: "Colour-a-Car — Print, Colour, Scan & Road Parade Studio",
   description:
-    "Kids colour a printed paper car, scan it with a browser camera, and watch their artwork drive along an animated cartoon road showcase.",
+    "Step-by-step kids' creative studio: print a car sheet or paint a Demo Car, scan it in the browser, and watch it cruise along a vibrant 3-lane cartoon highway.",
 };
 
 export default function RootLayout({
@@ -27,12 +27,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${fredoka.variable} ${nunito.variable} h-full`}>
       <body className="min-h-full flex flex-col antialiased">
-        <header className="no-print sticky top-0 z-50 backdrop-blur-md bg-white/75 border-b border-amber-200/70">
+        <header className="no-print sticky top-0 z-50 backdrop-blur-md bg-[#fff8ea]/88 border-b-2 border-amber-300/70 shadow-sm">
           <SiteNav />
         </header>
         <main className="flex-1">{children}</main>
-        <footer className="no-print text-center text-xs font-semibold text-slate-500 py-6">
-          Colour-a-Car · Print on paper, colour with crayons, scan &amp; roll!
+        <footer className="no-print text-center text-xs font-bold text-[#6c5b96] py-6 px-4">
+          Colour-a-Car Studio · Pick &amp; Print · Colour or Try a Demo Car · Scan · Road Parade!
         </footer>
       </body>
     </html>

@@ -24,51 +24,52 @@ function PrintablePage({
         template: template.id,
         strokeOnly: true,
         strokeWidth: 9,
+        strokeColor: "#271b4a",
       }),
     [template.id]
   );
 
   return (
     <section
-      className="print-page bg-white rounded-3xl shadow-xl ring-1 ring-slate-200/80 p-6 sm:p-10 mb-8 print:shadow-none print:ring-0 print:rounded-none print:p-4 print:mb-0 break-after-page"
+      className="print-page bg-[#fffef9] rounded-3xl shadow-xl border-4 border-[#ffd166] p-6 sm:p-10 mb-8 print:bg-white print:shadow-none print:border-0 print:rounded-none print:p-4 print:mb-0 break-after-page"
       aria-label={`Printable ${template.name} colouring sheet`}
     >
       {/* Sheet header (outside scanning zone) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-dashed border-slate-200 pb-4 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-dashed border-[#ffb703]/60 pb-4 mb-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="inline-block rounded-full border-2 border-slate-800 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider text-slate-800">
+            <span className="inline-block rounded-full bg-[#ff4d73] text-[#fffdf5] px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider">
               Colour-a-Car
             </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#271b4a]">
               {template.name}
             </h2>
           </div>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-[#5a4b82]">
             Colour inside the thick lines with bright crayons or markers, then scan!
           </p>
-          <p className="pt-1 text-sm font-bold text-slate-700">
+          <p className="pt-1 text-sm font-bold text-[#3f316b]">
             Driver&apos;s Name:{" "}
-            <span className="inline-block w-48 border-b-2 border-slate-400 align-baseline" />
+            <span className="inline-block w-48 border-b-2 border-[#fb7124]/60 align-baseline" />
           </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <ScanQr size={88} />
-          <div className="text-xs text-slate-500 max-w-[7.5rem] leading-snug">
-            <p className="font-bold text-slate-700">Scan to drive!</p>
+          <div className="text-xs text-[#5a4b82] max-w-[7.5rem] leading-snug">
+            <p className="font-extrabold text-[#0077b6]">Scan to drive!</p>
             <p>Point phone camera at QR to open scanner.</p>
           </div>
         </div>
       </div>
 
-      {/* Clean white scanning zone with subtle corner guides */}
+      {/* Clean scanning zone with colourful corner guides */}
       {doubleMode ? (
         <div className="space-y-6">
           {[0, 1].map((idx) => (
             <div
               key={idx}
-              className="relative rounded-2xl bg-white px-6 py-5 border border-dashed border-slate-200"
+              className="relative rounded-2xl bg-[#fffef9] print:bg-white px-6 py-5 border-2 border-dashed border-[#9ee0ff]"
             >
               <CornerGuides />
               <div
@@ -79,7 +80,7 @@ function PrintablePage({
           ))}
         </div>
       ) : (
-        <div className="relative rounded-2xl bg-white px-6 py-10 sm:px-12 sm:py-14 my-4">
+        <div className="relative rounded-2xl bg-[#fffef9] print:bg-white px-6 py-10 sm:px-12 sm:py-14 my-4 border-2 border-dashed border-[#9ee0ff]/70 print:border-0">
           <CornerGuides />
           <div
             className="mx-auto max-w-2xl [&>svg]:w-full [&>svg]:h-auto"
@@ -88,9 +89,9 @@ function PrintablePage({
         </div>
       )}
 
-      <div className="mt-6 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Tip: Keep the white border around your car clean for the best camera scan.</span>
-        <span className="font-semibold text-slate-500">colour-a-car · {template.id}</span>
+      <div className="mt-6 pt-3 border-t border-[#ffe0a3] flex items-center justify-between text-[11px] text-[#6c5b96]">
+        <span>Tip: Keep the outer margin around your car clean for the best camera scan.</span>
+        <span className="font-bold text-[#fb7124]">colour-a-car · {template.id}</span>
       </div>
     </section>
   );
@@ -99,16 +100,32 @@ function PrintablePage({
 function CornerGuides() {
   return (
     <div aria-hidden className="pointer-events-none">
-      <span className="absolute top-2 left-2 w-5 h-5 border-t-2 border-l-2 border-slate-300 rounded-tl" />
-      <span className="absolute top-2 right-2 w-5 h-5 border-t-2 border-r-2 border-slate-300 rounded-tr" />
-      <span className="absolute bottom-2 left-2 w-5 h-5 border-b-2 border-l-2 border-slate-300 rounded-bl" />
-      <span className="absolute bottom-2 right-2 w-5 h-5 border-b-2 border-r-2 border-slate-300 rounded-br" />
+      <span className="absolute top-2 left-2 w-5 h-5 border-t-[3px] border-l-[3px] border-[#00a8e8] rounded-tl" />
+      <span className="absolute top-2 right-2 w-5 h-5 border-t-[3px] border-r-[3px] border-[#00a8e8] rounded-tr" />
+      <span className="absolute bottom-2 left-2 w-5 h-5 border-b-[3px] border-l-[3px] border-[#00a8e8] rounded-bl" />
+      <span className="absolute bottom-2 right-2 w-5 h-5 border-b-[3px] border-r-[3px] border-[#00a8e8] rounded-br" />
     </div>
   );
 }
 
-export function PrintSheet() {
-  const [selectedId, setSelectedId] = useState<VehicleTemplateId>("beetle");
+export function PrintSheet({
+  selectedId: controlledId,
+  onSelectTemplate,
+  onNextStep,
+  onTryDemoCar,
+}: {
+  selectedId?: VehicleTemplateId;
+  onSelectTemplate?: (id: VehicleTemplateId) => void;
+  onNextStep?: () => void;
+  onTryDemoCar?: (id: VehicleTemplateId) => void;
+} = {}) {
+  const [internalId, setInternalId] = useState<VehicleTemplateId>("beetle");
+  const selectedId = controlledId ?? internalId;
+  const setSelectedId = (id: VehicleTemplateId) => {
+    setInternalId(id);
+    onSelectTemplate?.(id);
+  };
+
   const [layout, setLayout] = useState<LayoutMode>("single");
 
   const activeTemplate =
@@ -122,6 +139,7 @@ export function PrintSheet() {
       template: activeTemplate.id,
       strokeOnly: true,
       strokeWidth: 9,
+      strokeColor: "#271b4a",
       withWhitePaperBg: true,
     });
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
@@ -134,16 +152,74 @@ export function PrintSheet() {
   };
 
   return (
-    <div>
-      {/* Interactive Print Studio Controls (hidden when printing) */}
-      <div className="no-print mb-8 rounded-3xl bg-white/90 backdrop-blur-sm p-5 sm:p-6 shadow-lg ring-1 ring-amber-200/80 space-y-5">
-        {/* Step 1: Choose vehicle */}
+    <div className="space-y-6">
+      {/* Step-by-Step Instructions Card (hidden when printing) */}
+      <div className="no-print studio-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-block rounded-full bg-[#fb7124] text-[#fffdf5] text-xs font-extrabold uppercase tracking-wider px-3 py-1 mb-1.5">
+              Step 1 · Pick &amp; Print
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#271b4a]">
+              Choose Your Vehicle &amp; Print an A4 Colouring Sheet
+            </h2>
+          </div>
+          {onTryDemoCar && (
+            <button
+              id="skip-print-demo-btn"
+              type="button"
+              onClick={() => onTryDemoCar(selectedId)}
+              className="rounded-2xl bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] font-extrabold text-sm px-5 py-2.5 shadow-[0_3px_0_#b81d46] active:translate-y-0.5 transition cursor-pointer"
+            >
+              No Printer? Paint a Demo Car →
+            </button>
+          )}
+        </div>
+
+        {/* 3 Mini-Steps */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              step: "1A",
+              title: "Pick a Vehicle Shape",
+              desc: "Tap any of the 6 cheerful vehicles below.",
+              bg: "bg-[#fff4cc] border-[#ffd166]",
+              pill: "bg-[#ffb703] text-[#271b4a]",
+            },
+            {
+              step: "1B",
+              title: "Choose Sheet Layout",
+              desc: "Print 1 big car, 2 cars per page, or all 6 for a class.",
+              bg: "bg-[#ffedf2] border-[#ffb8ca]",
+              pill: "bg-[#ff4d73] text-[#fffdf5]",
+            },
+            {
+              step: "1C",
+              title: "Print on Plain A4 Paper",
+              desc: "Hit Print below, then move to Step 2 to colour it!",
+              bg: "bg-[#e7f8ff] border-[#96ddff]",
+              pill: "bg-[#00a8e8] text-[#fffdf5]",
+            },
+          ].map((s) => (
+            <div key={s.step} className={`rounded-2xl border-2 p-3.5 ${s.bg}`}>
+              <span
+                className={`inline-block rounded-lg px-2 py-0.5 text-[11px] font-extrabold mb-1.5 ${s.pill}`}
+              >
+                Step {s.step}
+              </span>
+              <h3 className="text-sm font-extrabold text-[#271b4a]">{s.title}</h3>
+              <p className="text-xs text-[#5a4b82] mt-0.5">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* 1A: Choose vehicle */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-600">
-              1. Pick a vehicle template
-            </h2>
-            <span className="text-xs font-semibold text-slate-500">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9a4604]">
+              1A. Pick a vehicle template
+            </h3>
+            <span className="text-xs font-bold text-[#6c5b96]">
               {layout === "pack"
                 ? "All 6 templates queued for printing"
                 : activeTemplate.tagline}
@@ -168,15 +244,15 @@ export function PrintSheet() {
                   }}
                   className={`group rounded-2xl p-2.5 text-center transition border-2 cursor-pointer ${
                     isSelected
-                      ? "bg-amber-50 border-rose-500 shadow-md -translate-y-0.5"
-                      : "bg-white border-slate-200 hover:border-rose-300 hover:bg-rose-50/40"
+                      ? "bg-[#ffe8b3] border-[#fb7124] shadow-md -translate-y-0.5"
+                      : "bg-[#fffdf6] border-[#ffdca8] hover:border-[#ff4d73] hover:bg-[#fff0f4]"
                   }`}
                 >
                   <div
                     className="w-full aspect-[460/260] flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
                     dangerouslySetInnerHTML={{ __html: thumb }}
                   />
-                  <span className="mt-1.5 block text-xs font-extrabold text-slate-800 truncate">
+                  <span className="mt-1.5 block text-xs font-extrabold text-[#271b4a] truncate">
                     {tpl.name}
                   </span>
                 </button>
@@ -185,11 +261,11 @@ export function PrintSheet() {
           </div>
         </div>
 
-        {/* Step 2: Sheet layout + Print action */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-4 border-t border-slate-100">
+        {/* 1B & 1C: Sheet layout + Print action */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-4 border-t-2 border-[#ffe2b3]">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sheet layout">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mr-1">
-              2. Layout:
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#9a4604] mr-1">
+              1B. Layout:
             </span>
             {(
               [
@@ -203,10 +279,10 @@ export function PrintSheet() {
                 id={`layout-btn-${opt.id}`}
                 type="button"
                 onClick={() => setLayout(opt.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   layout === opt.id
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-[#fb7124] text-[#fffdf5] shadow-sm"
+                    : "bg-[#fff3d6] text-[#8c4308] hover:bg-[#ffe5a8]"
                 }`}
               >
                 {opt.label}
@@ -220,7 +296,7 @@ export function PrintSheet() {
                 id="download-svg-btn"
                 type="button"
                 onClick={handleDownloadSvg}
-                className="rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm px-4 py-3 transition cursor-pointer"
+                className="rounded-2xl bg-[#e7f8ff] hover:bg-[#cef0ff] text-[#056092] border-2 border-[#96ddff] font-extrabold text-sm px-4 py-3 transition cursor-pointer"
               >
                 Download SVG
               </button>
@@ -229,10 +305,20 @@ export function PrintSheet() {
               id="print-sheet-btn"
               type="button"
               onClick={() => window.print()}
-              className="rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm px-6 py-3 shadow-[0_4px_0_#be123c] active:translate-y-0.5 active:shadow-[0_2px_0_#be123c] transition cursor-pointer"
+              className="rounded-2xl bg-[#fb7124] hover:bg-[#ea580c] text-[#fffdf5] font-extrabold text-sm px-6 py-3 shadow-[0_4px_0_#b53d06] active:translate-y-0.5 transition cursor-pointer"
             >
               Print {layout === "pack" ? "All 6 Sheets" : "Colouring Sheet"}
             </button>
+            {onNextStep && (
+              <button
+                id="print-next-step-btn"
+                type="button"
+                onClick={onNextStep}
+                className="rounded-2xl bg-[#10b981] hover:bg-[#059669] text-[#fffdf5] font-extrabold text-sm px-5 py-3 shadow-[0_4px_0_#047857] active:translate-y-0.5 transition cursor-pointer"
+              >
+                Next: Step 2 Colour →
+              </button>
+            )}
           </div>
         </div>
       </div>

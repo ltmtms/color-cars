@@ -578,35 +578,24 @@ export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /**
- * Generates a realistic simulated phone photo of a kid-coloured paper printout
- * (warm off-white paper, subtle lighting gradient, slight tilt) to test the real scanner pipeline!
+ * Renders a custom-painted Demo Car onto a realistic simulated paper photo
+ * (warm off-white paper, subtle lighting gradient, slight tilt) so kids/teachers
+ * can test the exact camera scanner pipeline with their Demo Car!
  */
-export async function generateSamplePaperPhotoCanvas(
-  templateId?: VehicleTemplateId
-): Promise<{ canvas: HTMLCanvasElement; suggestedName: string }> {
+export async function renderDemoCarPaperPhotoCanvas(options: {
+  templateId: VehicleTemplateId;
+  palette: Partial<import("@/lib/car-svg").VehiclePalette>;
+  driverName?: string;
+}): Promise<{ canvas: HTMLCanvasElement; suggestedName: string }> {
   const pick =
-    VEHICLE_TEMPLATES.find((v) => v.id === templateId) ??
-    VEHICLE_TEMPLATES[Math.floor(Math.random() * VEHICLE_TEMPLATES.length)];
-
-  const crayonPalettes = [
-    { body: "#ff5c8a", accent: "#ffd166", window: "#ffffff", detail: "#60a5fa" },
-    { body: "#38bdf8", accent: "#facc15", window: "#ffffff", detail: "#fb7185" },
-    { body: "#4ade80", accent: "#c084fc", window: "#e0f2fe", detail: "#f97316" },
-    { body: "#fb923c", accent: "#fde047", window: "#ffffff", detail: "#22d3ee" },
-    { body: "#a78bfa", accent: "#34d399", window: "#ffffff", detail: "#f472b6" },
-  ];
-  const p = crayonPalettes[Math.floor(Math.random() * crayonPalettes.length)];
+    VEHICLE_TEMPLATES.find((v) => v.id === options.templateId) ??
+    VEHICLE_TEMPLATES[0];
 
   const svg = carOutlineSvg({
     template: pick.id,
     strokeOnly: false,
     strokeWidth: 9,
-    palette: {
-      body: p.body,
-      accent: p.accent,
-      window: p.window,
-      detail: p.detail,
-    },
+    palette: options.palette,
   });
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -619,7 +608,7 @@ export async function generateSamplePaperPhotoCanvas(
     };
     el.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Failed to render sample car"));
+      reject(new Error("Failed to render demo car"));
     };
     el.src = url;
   });
@@ -632,14 +621,14 @@ export async function generateSamplePaperPhotoCanvas(
 
   // Warm classroom lighting gradient across white paper
   const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, "#f5f1e6");
-  grad.addColorStop(0.5, "#efe9da");
-  grad.addColorStop(1, "#e2d9c5");
+  grad.addColorStop(0, "#f7f3e8");
+  grad.addColorStop(0.5, "#f0eadb");
+  grad.addColorStop(1, "#e5dcc8");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle registration corners like the real printed sheet
-  ctx.strokeStyle = "#cbd5e1";
+  // Subtle registration corners like the printed sheet
+  ctx.strokeStyle = "#c4d6e8";
   ctx.lineWidth = 4;
   const m = 64;
   ctx.beginPath();
@@ -652,7 +641,7 @@ export async function generateSamplePaperPhotoCanvas(
   // Draw slightly tilted car in the middle of the sheet
   ctx.save();
   ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(((Math.random() - 0.5) * 4 * Math.PI) / 180);
+  ctx.rotate(((Math.random() - 0.5) * 3.5 * Math.PI) / 180);
   const drawW = 660;
   const drawH = (drawW * 260) / 460;
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
@@ -660,6 +649,72 @@ export async function generateSamplePaperPhotoCanvas(
 
   return {
     canvas,
-    suggestedName: `${pick.defaultDriverName} Jr`,
+    suggestedName: options.driverName?.trim() || `${pick.defaultDriverName} Demo`,
   };
+}
+
+/**
+ * Renders a custom-painted Demo Car directly to a transparent PNG blob for instant launch onto the road.
+ */
+export async function renderDemoCarCutoutBlob(options: {
+  templateId: VehicleTemplateId;
+  palette: Partial<import("@/lib/car-svg").VehiclePalette>;
+}): Promise<Blob> {
+  const svg = carOutlineSvg({
+    template: options.templateId,
+    strokeOnly: false,
+    strokeWidth: 9,
+    palette: options.palette,
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    el.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(el);
+    };
+    el.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Failed to render demo car"));
+    };
+    el.src = url;
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 690;
+  canvas.height = 390;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvasToPngBlob(canvas);
+}
+
+/**
+ * Generates a realistic simulated phone photo of a kid-coloured paper printout
+ * (warm off-white paper, subtle lighting gradient, slight tilt) to test the real scanner pipeline!
+ */
+export async function generateSamplePaperPhotoCanvas(
+  templateId?: VehicleTemplateId
+): Promise<{ canvas: HTMLCanvasElement; suggestedName: string }> {
+  const pick =
+    VEHICLE_TEMPLATES.find((v) => v.id === templateId) ??
+    VEHICLE_TEMPLATES[Math.floor(Math.random() * VEHICLE_TEMPLATES.length)];
+
+  const crayonPalettes = [
+    { body: "#ff5c8a", accent: "#ffd166", window: "#d8f3ff", detail: "#60a5fa" },
+    { body: "#38bdf8", accent: "#facc15", window: "#fff9db", detail: "#fb7185" },
+    { body: "#4ade80", accent: "#fb923c", window: "#e0f2fe", detail: "#f472b6" },
+    { body: "#fb923c", accent: "#fde047", window: "#dff6ff", detail: "#22d3ee" },
+    { body: "#f472b6", accent: "#34d399", window: "#fff9db", detail: "#38bdf8" },
+  ];
+  const p = crayonPalettes[Math.floor(Math.random() * crayonPalettes.length)];
+
+  return renderDemoCarPaperPhotoCanvas({
+    templateId: pick.id,
+    palette: p,
+    driverName: `${pick.defaultDriverName} Jr`,
+  });
 }

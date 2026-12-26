@@ -170,23 +170,24 @@ export function carOutlineSvg(options?: {
   palette?: Partial<VehiclePalette>;
   fillColor?: string;
   strokeWidth?: number;
+  strokeColor?: string;
   withWhitePaperBg?: boolean;
 }): string {
   const tpl = getVehicleTemplate(options?.template);
   const strokeOnly = options?.strokeOnly ?? true;
   const sw = options?.strokeWidth ?? 8;
-  const stroke = "#18181b";
+  const stroke = options?.strokeColor ?? "#271b4a";
 
   const p: VehiclePalette = strokeOnly
     ? {
-        body: "#ffffff",
-        accent: "#ffffff",
-        window: "#ffffff",
-        tire: "#ffffff",
-        rim: "#ffffff",
-        light: "#ffffff",
-        taillight: "#ffffff",
-        detail: "#ffffff",
+        body: "#fffdf7",
+        accent: "#fffdf7",
+        window: "#fffdf7",
+        tire: "#fffdf7",
+        rim: "#fffdf7",
+        light: "#fffdf7",
+        taillight: "#fffdf7",
+        detail: "#fffdf7",
       }
     : {
         ...tpl.demoPalette,

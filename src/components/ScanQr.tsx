@@ -16,7 +16,7 @@ export function ScanQr({ size = 104 }: { size?: number }) {
     QRCode.toDataURL(url, {
       margin: 1,
       width: size * 2,
-      color: { dark: "#0f172a", light: "#ffffff" },
+      color: { dark: "#271b4a", light: "#fffdf5" },
     }).then(setSrc);
   }, [size]);
 
@@ -24,7 +24,7 @@ export function ScanQr({ size = 104 }: { size?: number }) {
     return (
       <div
         style={{ width: size, height: size }}
-        className="bg-slate-100 rounded-lg border border-slate-200"
+        className="bg-[#fff3d6] rounded-xl border-2 border-[#ffd166]"
       />
     );
   }
@@ -34,7 +34,7 @@ export function ScanQr({ size = 104 }: { size?: number }) {
       alt="QR code to open the Colour-a-Car scanner"
       width={size}
       height={size}
-      className="rounded-lg border border-slate-200 bg-white p-1"
+      className="rounded-xl border-2 border-[#ffd166] bg-[#fffdf5] p-1"
     />
   );
 }

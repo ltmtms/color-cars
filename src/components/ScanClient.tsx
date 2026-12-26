@@ -6,14 +6,26 @@ import {
   canvasToPngBlob,
   extractCarFromCanvas,
   generateSamplePaperPhotoCanvas,
+  renderDemoCarPaperPhotoCanvas,
 } from "@/lib/canvas-extract";
 import { addGalleryCar } from "@/lib/gallery-client";
+import type { DemoCarConfig } from "@/components/DemoCarWorkshop";
 
 type Step = "camera" | "preview" | "done";
 
 const CAMERA_CROP_GUIDE = { x: 0.06, y: 0.1, w: 0.88, h: 0.8 };
 
-export function ScanClient() {
+export function ScanClient({
+  pendingDemoCar,
+  onClearPendingDemoCar,
+  onOpenShowcase,
+  onGoToPrint,
+}: {
+  pendingDemoCar?: DemoCarConfig | null;
+  onClearPendingDemoCar?: () => void;
+  onOpenShowcase?: () => void;
+  onGoToPrint?: () => void;
+} = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const captureRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
@@ -62,7 +74,7 @@ export function ScanClient() {
         !navigator.mediaDevices?.getUserMedia
       ) {
         setCameraError(
-          "Camera is not available in this browser. Use Upload Photo or Try Sample Sheet below!"
+          "Camera is not available in this browser — use Upload Paper Photo or Load a Demo Car below!"
         );
         return;
       }
@@ -88,17 +100,17 @@ export function ScanClient() {
       } catch {
         if (!cancelled) {
           setCameraError(
-            "Camera access is unavailable or blocked. You can still Upload a photo or Try a sample colouring sheet below."
+            "Camera access is unavailable or blocked — you can still Upload a photo or Load a Demo Car below!"
           );
         }
       }
     }
-    if (step === "camera") start();
+    if (step === "camera" && !pendingDemoCar) start();
     return () => {
       cancelled = true;
       stopCamera();
     };
-  }, [step, facingMode, stopCamera]);
+  }, [step, facingMode, stopCamera, pendingDemoCar]);
 
   const drawCanvasToPreview = useCallback((out: HTMLCanvasElement) => {
     const prev = previewRef.current;
@@ -111,7 +123,6 @@ export function ScanClient() {
     ctx.drawImage(out, 0, 0);
   }, []);
 
-  /** Run extraction against captureRef and draw directly if preview canvas is mounted. */
   const computeExtraction = useCallback(
     (opts: {
       sensitivity: number;
@@ -150,7 +161,6 @@ export function ScanClient() {
     [drawCanvasToPreview]
   );
 
-  // Draw the cached cutout onto the preview canvas once step === "preview" mounts or Undo Erase is clicked
   useEffect(() => {
     if (step !== "preview") return;
     const out = extractedRef.current;
@@ -216,7 +226,7 @@ export function ScanClient() {
       setRotateTurns(initialOpts.rotateTurns);
       setUseCropGuide(initialOpts.useCropGuide);
       setEraserMode(false);
-      if (suggestedName && !name) {
+      if (suggestedName) {
         setName(suggestedName);
       }
 
@@ -227,8 +237,44 @@ export function ScanClient() {
         setStep("preview");
       }
     },
-    [computeExtraction, name, stopCamera]
+    [computeExtraction, stopCamera]
   );
+
+  // Auto-load a custom Demo Car sent from Step 2!
+  useEffect(() => {
+    if (!pendingDemoCar) return;
+    let alive = true;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { canvas: sample, suggestedName } =
+          await renderDemoCarPaperPhotoCanvas({
+            templateId: pendingDemoCar.templateId,
+            palette: pendingDemoCar.palette,
+            driverName: pendingDemoCar.driverName,
+          });
+        if (!alive) return;
+        const cap = captureRef.current;
+        if (!cap) return;
+        cap.width = sample.width;
+        cap.height = sample.height;
+        cap.getContext("2d")?.drawImage(sample, 0, 0);
+        enterPreviewFromSource(false, suggestedName);
+        onClearPendingDemoCar?.();
+      } catch (e) {
+        if (alive) {
+          setError(
+            e instanceof Error ? e.message : "Could not load your Demo Car."
+          );
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [pendingDemoCar, enterPreviewFromSource, onClearPendingDemoCar]);
 
   const onCapture = useCallback(() => {
     const video = videoRef.current;
@@ -291,7 +337,7 @@ export function ScanClient() {
       enterPreviewFromSource(false, suggestedName);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Could not create sample colouring sheet."
+        e instanceof Error ? e.message : "Could not create Demo Car sheet."
       );
       setLoading(false);
     }
@@ -335,61 +381,99 @@ export function ScanClient() {
   }, [name]);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-2">
-          Scan Your Coloured Car
-        </h1>
-        <p className="text-slate-600 text-sm sm:text-base max-w-lg mx-auto">
-          Hold your coloured paper flat in bright light. Our in-browser scanner
-          removes the paper background and puts your car straight onto the road!
-        </p>
-      </div>
+    <div className="space-y-6">
+      {/* Step-by-Step Instructions Banner */}
+      <div className="studio-card-sky rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <span className="inline-block rounded-full bg-[#00a8e8] text-[#fffdf5] text-xs font-extrabold uppercase tracking-wider px-3 py-1 mb-1.5">
+              Step 3 · Scan &amp; Cut Out
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#271b4a]">
+              Snap Your Paper Car — or Test a Demo Car!
+            </h2>
+          </div>
 
-      {/* Step progress bar */}
-      <div className="flex items-center justify-center gap-2 mb-6 text-xs font-extrabold">
-        {(
-          [
-            { id: "camera", label: "1. Capture Paper" },
-            { id: "preview", label: "2. Cut Out & Name" },
-            { id: "done", label: "3. Drive!" },
-          ] as const
-        ).map((s, idx) => {
-          const active = step === s.id;
-          const passed =
-            (step === "preview" && idx === 0) || (step === "done" && idx < 2);
-          return (
-            <div key={s.id} className="flex items-center gap-2">
+          {/* Sub-step pill bar */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
+            {(
+              [
+                { id: "camera", label: "3A. Capture" },
+                { id: "preview", label: "3B. Polish & Name" },
+                { id: "done", label: "3C. Ready!" },
+              ] as const
+            ).map((s, idx) => {
+              const active = step === s.id;
+              const passed =
+                (step === "preview" && idx === 0) || (step === "done" && idx < 2);
+              return (
+                <span
+                  key={s.id}
+                  className={`rounded-full px-3 py-1 transition ${
+                    active
+                      ? "bg-[#ff4d73] text-[#fffdf5] shadow-sm"
+                      : passed
+                        ? "bg-[#d1fae5] text-[#065f46]"
+                        : "bg-[#dff4ff] text-[#0369a1]"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              step: "3A",
+              title: "Hold Paper Flat in Bright Light",
+              desc: "Snap a photo, upload an image, or click Try a Demo Car Sheet.",
+              bg: "bg-[#fffdf6] border-[#96ddff]",
+              pill: "bg-[#00a8e8] text-[#fffdf5]",
+            },
+            {
+              step: "3B",
+              title: "Fine-Tune & Wipe Stray Spots",
+              desc: "Slide Paper Cleanup or drag the Magic Eraser — white windows stay intact!",
+              bg: "bg-[#fff6e0] border-[#ffd670]",
+              pill: "bg-[#ffb703] text-[#271b4a]",
+            },
+            {
+              step: "3C",
+              title: "Name Your Driver & Launch",
+              desc: "Give your car a fun name and send it straight onto the 3-lane road!",
+              bg: "bg-[#e7fcf2] border-[#8ce9c3]",
+              pill: "bg-[#10b981] text-[#fffdf5]",
+            },
+          ].map((item) => (
+            <div key={item.step} className={`rounded-2xl border-2 p-3.5 ${item.bg}`}>
               <span
-                className={`rounded-full px-3 py-1 transition ${
-                  active
-                    ? "bg-rose-500 text-white shadow-sm"
-                    : passed
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-white/70 text-slate-400"
-                }`}
+                className={`inline-block rounded-lg px-2 py-0.5 text-[11px] font-extrabold mb-1.5 ${item.pill}`}
               >
-                {s.label}
+                Step {item.step}
               </span>
-              {idx < 2 && <span className="text-slate-300">→</span>}
+              <h3 className="text-sm font-extrabold text-[#271b4a]">{item.title}</h3>
+              <p className="text-xs text-[#5a4b82] mt-0.5">{item.desc}</p>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       {error && (
         <div
-          className="mb-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold px-4 py-3"
+          className="rounded-2xl bg-[#ffe8ee] border-2 border-[#ff8fa3] text-[#a3163b] text-sm font-bold px-4 py-3"
           role="alert"
         >
           {error}
         </div>
       )}
 
-      {/* STEP 1: CAMERA / UPLOAD / SAMPLE */}
+      {/* STEP 3A: CAMERA / UPLOAD / DEMO CAR */}
       {step === "camera" && (
-        <div className="rounded-3xl bg-white/90 backdrop-blur-sm p-4 sm:p-6 shadow-xl ring-1 ring-slate-200/80 space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] ring-4 ring-rose-200/80">
+        <div className="max-w-2xl mx-auto studio-card rounded-3xl p-4 sm:p-6 space-y-4">
+          <div className="relative rounded-2xl overflow-hidden bg-[#261e52] aspect-[4/3] ring-4 ring-[#ffd166]">
             <video
               ref={videoRef}
               playsInline
@@ -403,12 +487,12 @@ export function ScanClient() {
                 aria-hidden
                 className="pointer-events-none absolute inset-0 flex items-center justify-center"
               >
-                <div className="relative w-[88%] h-[80%] rounded-2xl border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.32)]">
-                  <span className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-4 border-l-4 border-amber-300 rounded-tl-xl" />
-                  <span className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-4 border-r-4 border-amber-300 rounded-tr-xl" />
-                  <span className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-4 border-l-4 border-amber-300 rounded-bl-xl" />
-                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-4 border-r-4 border-amber-300 rounded-br-xl" />
-                  <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/75 px-3 py-1 text-[11px] font-bold text-white whitespace-nowrap">
+                <div className="relative w-[88%] h-[80%] rounded-2xl border-2 border-dashed border-[#fff8e7]/85 shadow-[0_0_0_9999px_rgba(38,30,82,0.38)]">
+                  <span className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-4 border-l-4 border-[#ffd166] rounded-tl-xl" />
+                  <span className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-4 border-r-4 border-[#ffd166] rounded-tr-xl" />
+                  <span className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-4 border-l-4 border-[#ffd166] rounded-bl-xl" />
+                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-4 border-r-4 border-[#ffd166] rounded-br-xl" />
+                  <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#261e52]/85 px-3 py-1 text-[11px] font-bold text-[#fff8e7] whitespace-nowrap">
                     Fit your coloured car inside · facing right →
                   </span>
                 </div>
@@ -423,7 +507,7 @@ export function ScanClient() {
                 onClick={() =>
                   setFacingMode((m) => (m === "environment" ? "user" : "environment"))
                 }
-                className="absolute top-3 right-3 rounded-full bg-slate-900/70 hover:bg-slate-900 text-white text-xs font-bold px-3 py-1.5 backdrop-blur-sm cursor-pointer"
+                className="absolute top-3 right-3 rounded-full bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] text-xs font-extrabold px-3.5 py-1.5 shadow cursor-pointer"
               >
                 Switch Camera
               </button>
@@ -431,11 +515,14 @@ export function ScanClient() {
 
             {/* Fallback overlay when camera is unavailable */}
             {!cameraReady && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900/85 text-white">
-                <p className="text-base font-extrabold mb-1">
-                  {cameraError ? "Camera Not Active" : "Starting Camera…"}
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#2d2463] via-[#3a2a75] to-[#1e407a] text-[#fff8e7]">
+                <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ffb703] text-[#271b4a] font-display text-2xl font-bold shadow-md">
+                  📷
+                </span>
+                <p className="text-base font-extrabold mb-1 text-[#ffe8a3]">
+                  {cameraError ? "Ready for Photo or Demo Car!" : "Starting Camera…"}
                 </p>
-                <p className="text-xs text-slate-300 max-w-xs leading-relaxed">
+                <p className="text-xs text-[#d6e9ff] max-w-xs leading-relaxed">
                   {cameraError ??
                     "Allow camera access to scan a paper colouring sheet directly."}
                 </p>
@@ -448,7 +535,7 @@ export function ScanClient() {
             type="button"
             disabled={loading || !cameraReady}
             onClick={onCapture}
-            className="w-full rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-base py-4 shadow-[0_4px_0_#be123c] active:translate-y-0.5 active:shadow-[0_2px_0_#be123c] disabled:opacity-45 disabled:shadow-none transition cursor-pointer"
+            className="w-full rounded-2xl bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] font-extrabold text-base py-4 shadow-[0_4px_0_#b81d46] active:translate-y-0.5 disabled:opacity-45 disabled:shadow-none transition cursor-pointer"
           >
             {loading ? "Cutting out car…" : "Snap & Cut Out Car"}
           </button>
@@ -456,7 +543,7 @@ export function ScanClient() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <label
               htmlFor="upload-car-photo"
-              className="flex items-center justify-center gap-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-sm py-3.5 px-4 cursor-pointer transition text-center"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-[#ffd166] hover:bg-[#ffc233] text-[#271b4a] font-extrabold text-sm py-3.5 px-4 shadow-[0_3px_0_#d98a00] active:translate-y-0.5 cursor-pointer transition text-center"
             >
               <span>Upload Paper Photo</span>
               <input
@@ -477,38 +564,41 @@ export function ScanClient() {
               type="button"
               disabled={loading}
               onClick={onTrySample}
-              className="rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-sm py-3.5 px-4 transition cursor-pointer disabled:opacity-50"
+              className="rounded-2xl bg-[#00a8e8] hover:bg-[#0091c9] text-[#fffdf5] font-extrabold text-sm py-3.5 px-4 shadow-[0_3px_0_#0369a1] active:translate-y-0.5 transition cursor-pointer disabled:opacity-50"
             >
-              Try Sample Coloured Sheet
+              Try a Demo Car Sheet
             </button>
           </div>
 
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs font-bold text-[#6c5b96]">
             Need a colouring sheet first?{" "}
-            <Link href="/print" className="text-rose-600 font-bold underline">
-              Print one here
-            </Link>
+            {onGoToPrint ? (
+              <button
+                type="button"
+                onClick={onGoToPrint}
+                className="text-[#fb7124] font-extrabold underline cursor-pointer"
+              >
+                Go back to Step 1 (Print)
+              </button>
+            ) : (
+              <Link href="/print" className="text-[#fb7124] font-extrabold underline">
+                Print one here
+              </Link>
+            )}
             .
           </p>
         </div>
       )}
 
-      {/* STEP 2: LIVE CUTOUT PREVIEW & POLISH */}
+      {/* STEP 3B: LIVE CUTOUT PREVIEW & POLISH */}
       {step === "preview" && (
-        <div className="rounded-3xl bg-white/95 backdrop-blur-sm p-4 sm:p-6 shadow-xl ring-1 ring-slate-200/80 space-y-5">
-          {/* Transparent checkerboard preview */}
+        <div className="max-w-2xl mx-auto studio-card rounded-3xl p-4 sm:p-6 space-y-5">
+          {/* Soft pastel sky checkerboard preview */}
           <div className="relative">
             <div
-              className={`rounded-2xl p-4 min-h-[240px] sm:min-h-[280px] flex items-center justify-center ring-4 ${
-                eraserMode ? "ring-rose-400" : "ring-amber-200"
+              className={`cutout-checkerboard rounded-2xl p-4 min-h-[240px] sm:min-h-[280px] flex items-center justify-center ring-4 ${
+                eraserMode ? "ring-[#ff4d73]" : "ring-[#ffd166]"
               }`}
-              style={{
-                backgroundImage:
-                  "linear-gradient(45deg,#e2e8f0 25%,transparent 25%),linear-gradient(-45deg,#e2e8f0 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e2e8f0 75%),linear-gradient(-45deg,transparent 75%,#e2e8f0 75%)",
-                backgroundSize: "18px 18px",
-                backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0px",
-                backgroundColor: "#f8fafc",
-              }}
             >
               <canvas
                 ref={previewRef}
@@ -534,18 +624,18 @@ export function ScanClient() {
             </div>
 
             {eraserMode && (
-              <p className="mt-2 text-center text-xs font-bold text-rose-600">
+              <p className="mt-2 text-center text-xs font-extrabold text-[#d92652]">
                 Magic Eraser active — drag over any stray paper spots to wipe them away!
               </p>
             )}
           </div>
 
           {/* Live tuning controls */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-3.5">
+          <div className="rounded-2xl bg-[#fff3df] border-2 border-[#ffd494] p-4 space-y-3.5">
             <div>
-              <div className="flex items-center justify-between text-xs font-extrabold text-slate-700 mb-1.5">
+              <div className="flex items-center justify-between text-xs font-extrabold text-[#271b4a] mb-1.5">
                 <label htmlFor="sensitivity-slider">Paper Cleanup Strength</label>
-                <span className="text-rose-600">{sensitivity}%</span>
+                <span className="text-[#ff4d73]">{sensitivity}%</span>
               </div>
               <input
                 id="sensitivity-slider"
@@ -556,9 +646,9 @@ export function ScanClient() {
                 onChange={(e) =>
                   updateOptionAndExtract({ sensitivity: Number(e.target.value) })
                 }
-                className="w-full accent-rose-500 cursor-pointer"
+                className="w-full accent-[#ff4d73] cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
+              <div className="flex justify-between text-[11px] text-[#6c5b96] font-bold">
                 <span>Keep pale crayon</span>
                 <span>Remove darker shadows</span>
               </div>
@@ -573,10 +663,10 @@ export function ScanClient() {
                     keepInteriorWhite: !keepInteriorWhite,
                   })
                 }
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   keepInteriorWhite
-                    ? "bg-slate-900 text-white"
-                    : "bg-white text-slate-600 ring-1 ring-slate-200"
+                    ? "bg-[#00a8e8] text-[#fffdf5]"
+                    : "bg-[#fffdf6] text-[#5a4b82] border border-[#ffd494]"
                 }`}
               >
                 {keepInteriorWhite ? "✓ Keep White Windows" : "Keep White Windows"}
@@ -588,10 +678,10 @@ export function ScanClient() {
                 onClick={() =>
                   updateOptionAndExtract({ boostColors: !boostColors })
                 }
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   boostColors
-                    ? "bg-amber-400 text-amber-950"
-                    : "bg-white text-slate-600 ring-1 ring-slate-200"
+                    ? "bg-[#ffb703] text-[#271b4a]"
+                    : "bg-[#fffdf6] text-[#5a4b82] border border-[#ffd494]"
                 }`}
               >
                 {boostColors ? "✓ Bright Crayon Boost" : "Bright Crayon Boost"}
@@ -603,7 +693,7 @@ export function ScanClient() {
                 onClick={() =>
                   updateOptionAndExtract({ flipHorizontal: !flipHorizontal })
                 }
-                className="rounded-full bg-white hover:bg-slate-100 text-slate-700 ring-1 ring-slate-200 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                className="rounded-full bg-[#fffdf6] hover:bg-[#ffe8c2] text-[#271b4a] border border-[#ffd494] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer"
               >
                 Flip Left ↔ Right
               </button>
@@ -614,7 +704,7 @@ export function ScanClient() {
                 onClick={() =>
                   updateOptionAndExtract({ rotateTurns: (rotateTurns + 1) % 4 })
                 }
-                className="rounded-full bg-white hover:bg-slate-100 text-slate-700 ring-1 ring-slate-200 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                className="rounded-full bg-[#fffdf6] hover:bg-[#ffe8c2] text-[#271b4a] border border-[#ffd494] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer"
               >
                 Rotate 90°
               </button>
@@ -623,10 +713,10 @@ export function ScanClient() {
                 id="eraser-tool-btn"
                 type="button"
                 onClick={() => setEraserMode((v) => !v)}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   eraserMode
-                    ? "bg-rose-500 text-white"
-                    : "bg-white hover:bg-slate-100 text-slate-700 ring-1 ring-slate-200"
+                    ? "bg-[#ff4d73] text-[#fffdf5]"
+                    : "bg-[#fffdf6] hover:bg-[#ffe8ee] text-[#b4234a] border border-[#ffc2d4]"
                 }`}
               >
                 {eraserMode ? "Done Erasing" : "Magic Eraser"}
@@ -642,7 +732,7 @@ export function ScanClient() {
                     }
                     setEraserUsed(false);
                   }}
-                  className="rounded-full bg-rose-50 text-rose-700 px-3 py-1.5 text-xs font-bold cursor-pointer"
+                  className="rounded-full bg-[#ffe5ec] text-[#b4234a] px-3 py-1.5 text-xs font-extrabold cursor-pointer"
                 >
                   Undo Erase
                 </button>
@@ -654,7 +744,7 @@ export function ScanClient() {
           <div>
             <label
               htmlFor="driver-name-input"
-              className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5"
+              className="block text-xs font-extrabold uppercase tracking-wider text-[#9a4604] mb-1.5"
             >
               Driver&apos;s Name (shown above your car)
             </label>
@@ -664,7 +754,7 @@ export function ScanClient() {
               placeholder="e.g. Maya's Turbo Car"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-2xl border-2 border-slate-200 focus:border-rose-400 focus:outline-none px-4 py-3 text-base font-bold text-slate-800 bg-white"
+              className="w-full rounded-2xl border-2 border-[#ffc680] focus:border-[#ff4d73] focus:outline-none px-4 py-3 text-base font-extrabold text-[#271b4a] bg-[#fffdf7]"
               maxLength={32}
             />
           </div>
@@ -674,7 +764,7 @@ export function ScanClient() {
             <button
               id="retake-btn"
               type="button"
-              className="flex-1 rounded-2xl border-2 border-slate-200 hover:bg-slate-50 py-3.5 font-extrabold text-slate-700 transition cursor-pointer"
+              className="flex-1 rounded-2xl border-2 border-[#ffc680] bg-[#fff5e4] hover:bg-[#ffe8c2] py-3.5 font-extrabold text-[#8c4308] transition cursor-pointer"
               onClick={() => {
                 setStep("camera");
                 setError(null);
@@ -687,47 +777,58 @@ export function ScanClient() {
               type="button"
               disabled={loading}
               onClick={onSubmit}
-              className="flex-[1.5] rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold py-3.5 shadow-[0_4px_0_#047857] active:translate-y-0.5 active:shadow-[0_2px_0_#047857] disabled:opacity-50 transition cursor-pointer"
+              className="flex-[1.6] rounded-2xl bg-[#10b981] hover:bg-[#059669] text-[#fffdf5] font-extrabold py-3.5 shadow-[0_4px_0_#047857] active:translate-y-0.5 disabled:opacity-50 transition cursor-pointer"
             >
-              {loading ? "Launching…" : "Send to Road Showcase!"}
+              {loading ? "Launching…" : "Send to Step 4 Road Parade!"}
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3: CELEBRATION */}
+      {/* STEP 3C: CELEBRATION */}
       {step === "done" && (
-        <div className="rounded-3xl bg-white/95 backdrop-blur-sm p-6 sm:p-8 shadow-xl ring-1 ring-emerald-200 text-center space-y-5">
-          <div className="inline-block rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold uppercase tracking-wider px-4 py-1">
-            Car Ready to Roll
+        <div className="max-w-2xl mx-auto studio-card-mint rounded-3xl p-6 sm:p-8 text-center space-y-5">
+          <div className="inline-block rounded-full bg-[#10b981] text-[#fffdf5] text-xs font-extrabold uppercase tracking-wider px-4 py-1">
+            Car Ready to Roll!
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+          <h3 className="text-2xl sm:text-3xl font-extrabold text-[#271b4a]">
             {submittedName} is on the road!
-          </h2>
+          </h3>
 
           {donePreviewUrl && (
-            <div className="relative mx-auto max-w-sm rounded-2xl bg-gradient-to-b from-sky-100 via-sky-50 to-slate-600 pt-6 pb-4 px-6 overflow-hidden">
+            <div className="relative mx-auto max-w-sm rounded-2xl bg-gradient-to-b from-[#9ce0ff] via-[#dff6ff] to-[#4a4e73] pt-6 pb-4 px-6 overflow-hidden border-4 border-[#ffd166]">
               <img
                 src={donePreviewUrl}
                 alt={submittedName ?? "Scanned car"}
                 className="mx-auto max-h-36 w-auto drop-shadow-lg animate-[bounce-gentle_1.4s_ease-in-out_infinite]"
               />
-              <div className="mt-2 h-1.5 w-full border-t-2 border-dashed border-amber-300/90" />
+              <div className="mt-2 h-1.5 w-full border-t-2 border-dashed border-[#fde047]" />
             </div>
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-            <Link
-              id="open-showcase-link"
-              href="/showcase"
-              className="rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold px-8 py-4 shadow-[0_4px_0_#be123c] active:translate-y-0.5 transition"
-            >
-              Watch on Road Showcase
-            </Link>
+            {onOpenShowcase ? (
+              <button
+                id="open-showcase-link"
+                type="button"
+                onClick={onOpenShowcase}
+                className="rounded-2xl bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] font-extrabold px-8 py-4 shadow-[0_4px_0_#b81d46] active:translate-y-0.5 transition cursor-pointer"
+              >
+                Watch on Step 4 Road Parade →
+              </button>
+            ) : (
+              <Link
+                id="open-showcase-link"
+                href="/showcase"
+                className="rounded-2xl bg-[#ff4d73] hover:bg-[#e63962] text-[#fffdf5] font-extrabold px-8 py-4 shadow-[0_4px_0_#b81d46] active:translate-y-0.5 transition"
+              >
+                Watch on Road Parade →
+              </Link>
+            )}
             <button
               id="scan-another-btn"
               type="button"
-              className="rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold px-6 py-4 transition cursor-pointer"
+              className="rounded-2xl bg-[#ffd166] hover:bg-[#ffc233] text-[#271b4a] font-extrabold px-6 py-4 shadow-[0_4px_0_#d98a00] active:translate-y-0.5 transition cursor-pointer"
               onClick={() => {
                 setStep("camera");
                 setDonePreviewUrl(null);
